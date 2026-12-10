@@ -1,48 +1,92 @@
-
 name: Deploy BAVARSKI to GitHub Pages
-
 on:
   push:
-    branches: [main]
-    paths:
-      - 'BAVARSKI-PWA.zip'
-      - '.github/workflows/deploy-bavarski.yml'
+    branches: [main, v80-dual-update-test]
+    paths: ['.github/workflows/deploy-bavarski.yml', 'BAVARSKI-PWA.zip', 'src/**']
   workflow_dispatch:
-
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
-
 concurrency:
-  group: pages
-  cancel-in-progress: true
-
+  group: bavarski-sync-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  sync:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Synchronize and validate
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ ! -f src/index.html ]; then
+            mode=zip
+          elif [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            changed=$(git diff --name-only "$BEFORE" HEAD)
+            if grep -qx 'BAVARSKI-PWA.zip' <<< "$changed"; then
+              if grep -q '^src/' <<< "$changed"; then
+                echo 'Both ZIP and sources changed; refusing ambiguous update'
+                exit 1
+              fi
+              mode=zip
+            else
+              mode=source
+            fi
+          else
+            mode=zip
+          fi
+          if [ "$mode" = zip ]; then
+            python3 - <<'PY'
+          import zipfile, pathlib, tempfile, shutil
+          with zipfile.ZipFile('BAVARSKI-PWA.zip') as z, tempfile.TemporaryDirectory() as d:
+              for i in z.infolist():
+                  p=pathlib.PurePosixPath(i.filename)
+                  assert not p.is_absolute() and '..' not in p.parts
+                  assert (i.external_attr >> 16) & 0o170000 != 0o120000
+              z.extractall(d)
+              root=pathlib.Path(d)/'BAVARSKI-PWA'
+              assert (root/'index.html').is_file() and (root/'app.js').is_file()
+              if pathlib.Path('src').exists(): shutil.rmtree('src')
+              shutil.copytree(root,'src')
+          PY
+          else
+            python3 - <<'PY'
+          import zipfile, pathlib
+          with zipfile.ZipFile('BAVARSKI-PWA.zip','w',zipfile.ZIP_DEFLATED) as z:
+              for p in sorted(pathlib.Path('src').rglob('*')):
+                  if p.is_file(): z.write(p,'BAVARSKI-PWA/'+p.relative_to('src').as_posix())
+          PY
+          fi
+          node --check src/app.js
+          node --check src/sw.js
+          git add src BAVARSKI-PWA.zip
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Synchronize ZIP and sources [skip ci]'
+            git push
+          fi
       - name: Prepare site
         run: |
           mkdir -p public
-          unzip -o BAVARSKI-PWA.zip -d unpacked
-          cp -R unpacked/BAVARSKI-PWA/. public/
-
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+          cp -R src/. public/
+      - uses: actions/configure-pages@v5
+        if: github.ref == 'refs/heads/main'
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: public
-
-      - name: Deploy to GitHub Pages
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: sync
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
