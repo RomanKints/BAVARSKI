@@ -91,21 +91,20 @@ function decorateOrders(){
   const checkbox=qa('input[type=checkbox]',item),done=checkbox.filter(x=>x.checked).length;
   const progress=el('progress','v81-progress');progress.max=Math.max(checkbox.length,1);progress.value=done;progress.setAttribute('aria-label','Собрано '+done+' из '+checkbox.length);
   q(':scope > summary',item).after(progress);
-  const primary=q('[onclick^="dispatch("]',item);if(primary){primary.textContent='Отгрузить отмеченное';const wrap=el('div','v81-dispatch');
+  const primary=q('[onclick^="dispatch("]',item);if(primary){primary.textContent='Отгрузить и списать';const wrap=el('div','v81-dispatch');
     const label=done<checkbox.length?'Неотмеченное останется в очереди.':'Отмечены все позиции.';
     primary.before(wrap);wrap.append(el('div','tiny',label),primary);
-    const other=el('details','v81-ellipsis');other.append(el('summary',null,'Действия с заявкой'));
+    const other=el('details','v81-ellipsis');other.dataset.disclosure=item.dataset.disclosure+':actions';other.append(el('summary',null,'Действия с заявкой'));
     const edit=q('[onclick^="loadPending("]',item),remove=q('[onclick^="deletePending("]',item);
     const holder=el('div','v81-actions-row');if(edit)holder.append(edit);if(remove)holder.append(remove);other.append(holder);wrap.after(other);
   }
   for(const row of qa('.pending-product-line',item)){
    const text=q('.tiny',row); if(text&&/—/.test(text.textContent))text.textContent='Остаток не загружен';
   }
-  const totals=q(':scope > .pending-totals',item);if(totals){const details=el('details','v81-ellipsis');details.append(el('summary',null,'Итоги по заводам'));totals.before(details);details.append(totals)}
  }
  for(const entry of qa('.shipment-card',history)){
   const actions=q('.history-actions',entry); const del=actions&&q('.danger',actions);
-  if(del){const m=el('details','v81-ellipsis');m.append(el('summary',null,'Действия с записью'),del);actions.after(m);}
+  if(del){const m=el('details','v81-ellipsis');m.dataset.disclosure='shipment:'+entry.dataset.shipmentId+':actions';m.append(el('summary',null,'Действия с записью'),del);actions.after(m);}
   const photo=actions&&q('[onclick^="viewShipmentPhotos("]',actions);
   if(photo){const flag=el('span','v81-photo-count',photo.textContent.trim());flag.title='Файлы могут быть доступны только на устройстве, где сделаны';q('summary',entry).insertBefore(flag,q('.history-toggle',entry));}
  }
@@ -131,13 +130,13 @@ function decorateCatalog(){
 renderCatalog=function(...args){const result=nativeCatalog(...args);decorateCatalog();return result};
 
 const chatActions=q('.chat-head-actions');const opts=el('details','v81-ellipsis v81-chat-options');
-if(chatActions){chatActions.before(opts);opts.append(el('summary',null,'Настройки чата'),chatActions);chatActions.addEventListener('click',e=>{if(e.target.closest('button'))opts.open=false});}
+if(chatActions){chatActions.before(opts);opts.append(el('summary',null,'Настройки чата'),chatActions);}
 const nativeChatRender=chatRenderMessages;
 chatRenderMessages=function(...args){
  const ret=nativeChatRender(...args);
  for(const tools of qa('#chatMessages .chat-message-tools')){
   const d=el('details','v81-message-menu');const sum=el('summary',null,'⋯');sum.setAttribute('aria-label','Действия с сообщением');
-  tools.before(d);d.append(sum,tools);tools.addEventListener('click',e=>{if(e.target.closest('button'))d.open=false});
+  tools.before(d);d.append(sum,tools);d.dataset.disclosure='chat:'+tools.closest('.chat-message').dataset.messageId;
  }
  return ret;
 };
