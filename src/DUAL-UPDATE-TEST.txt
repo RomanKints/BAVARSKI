@@ -1,0 +1,1 @@
+Temporary round-trip test marker; not application code.
