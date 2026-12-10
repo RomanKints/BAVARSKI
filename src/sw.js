@@ -1,5 +1,5 @@
-const CACHE='bavarski-pwa-v80-separate-order-photo-share';
-const FILES=['./','./index.html','./app.js?v=80','./manifest.webmanifest','./icon.svg', './sounds/chat-in.mp3','./sounds/chat-out.mp3','./sounds/ui-click.mp3','./sounds/ui-success.mp3','./sounds/ui-confirm.mp3','./sounds/ui-error.mp3','./sounds/camera.mp3','./sounds/order-dispatch.mp3'];
+const CACHE='bavarski-pwa-v81-design';
+const FILES=['./','./index.html','./app.js?v=81','./stock-image-v81.js?v=81','./ui-v81.js?v=81','./ui-v81.css?v=81','./extras-v81.js?v=81','./extras-v81.css?v=81','./manifest.webmanifest','./icon.svg', './sounds/chat-in.mp3','./sounds/chat-out.mp3','./sounds/ui-click.mp3','./sounds/ui-success.mp3','./sounds/ui-confirm.mp3','./sounds/ui-error.mp3','./sounds/camera.mp3','./sounds/order-dispatch.mp3'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(FILES);await self.skipWaiting()})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)));await self.clients.claim()})()));
 self.addEventListener('fetch',event=>{
