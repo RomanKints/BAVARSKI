@@ -856,8 +856,22 @@ function renderOrders(){
  let host=document.getElementById('pendingOrders');
  let activeShop=document.getElementById('shop')?.value||'';
  let visible=db.pending.map((o,i)=>({o,i})).filter(x=>!activeShop||x.o.shop===activeShop);
- const toCollect=visible.reduce((n,{o})=>n+(o.rows||[]).filter(r=>!r.collected).length,0);
- const shopSummary=visible.length?`<div class="v82-assembly-title"><b>К сборке на ${esc(activeShop)}</b><small>Позиций осталось: ${toCollect}</small></div>`:'';
+ const factoryById=new Map(db.products.map(p=>[String(p.id),p.factory||'Без категории']));
+ const remainingByFactory=new Map();
+ for(const {o} of visible)for(const row of o.rows||[]){
+  const qty=Number(row.qty);
+  if(row.collected||!Number.isFinite(qty)||qty<=0)continue;
+  const factory=factoryById.get(String(row.id))||'Без категории';
+  remainingByFactory.set(factory,(remainingByFactory.get(factory)||0)+qty);
+ }
+ const unitForms={one:'штука',few:'штуки',many:'штук',other:'штуки'};
+ const plurals=new Intl.PluralRules('ru');
+ const factoryOrder=new Set([...factoryById.values(),...remainingByFactory.keys()]);
+ const factoryRows=[...factoryOrder].filter(f=>remainingByFactory.has(f)).map(factory=>{
+  const qty=remainingByFactory.get(factory);
+  return `<div class="v84-assembly-factory"><span>${esc(factory)}</span><strong>${qty} ${unitForms[plurals.select(qty)]}</strong></div>`;
+ }).join('');
+ const shopSummary=visible.length?`<div class="v82-assembly-title v84-assembly-totals"><b>К сборке на ${esc(activeShop)}</b>${factoryRows?`<div class="v84-assembly-factories">${factoryRows}</div>`:'<small>Всё собрано</small>'}</div>`:'';
  host.innerHTML=visible.length?shopSummary+visible.map(({o,i})=>{
   let rows=(o.rows||[]).map((r,j)=>{if(typeof r.collected!=='boolean')r.collected=false;return `<label class="itemline pending-product-line" style="align-items:center" ontouchstart="pendingRowTouchStart(event,'${o.id}','${r.row_id}')" ontouchend="pendingRowTouchEnd(event,'${o.id}','${r.row_id}')"><input type="checkbox" ${r.collected?'checked':''} onchange="toggleCollected(${i},${j},this.checked)"><span class="pending-product-name"><b>${esc(r.name)}</b><b>${r.qty} шт.</b></span><span class="tiny">Остаток: ${cloudStockLabel(r.id)}</span></label>`}).join('');
   const done=(o.rows||[]).filter(r=>r.collected).length;let dt=new Date(o.date);

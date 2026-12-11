@@ -193,3 +193,9 @@ body[data-active-screen=chat]:has(#chat[data-signed=true]) .wrap{height:calc(100
 #chat .chat-message-body{padding-right:22px}
 #chat .chat-message.mine{padding-right:12px}
 #chat .v82-composer textarea{background:#171a18}
+
+.v84-assembly-totals{border:1px solid #5b4534;border-radius:13px;background:#28221c;padding:11px 12px;margin:9px 0 11px;gap:8px}
+.v84-assembly-factories{display:grid}
+.v84-assembly-factory{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:baseline;padding:7px 0;color:var(--text);font-size:.87rem;line-height:1.28}
+.v84-assembly-factory+.v84-assembly-factory{border-top:1px solid #4e4236}
+.v84-assembly-factory strong{color:var(--orange);text-align:right;font-size:.96rem;font-variant-numeric:tabular-nums;white-space:nowrap}
