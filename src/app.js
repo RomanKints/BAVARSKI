@@ -1171,7 +1171,8 @@ async function dispatch(i){
   if(localPhotos.length)await photoMoveOwner(orderId,String(shipped.id));
   localOrderPhotoCounts.delete(orderId);
   db.shipments.unshift(shipped);
-  delete o.shipmentPhotoRefs;
+  // Pending headers are merged in Supabase; [] explicitly clears attached photos after a partial shipment.
+  if(Array.isArray(o.shipmentPhotoRefs))o.shipmentPhotoRefs=[];
   o.rows=(o.rows||[]).filter(r=>!r.collected);
   if(!o.rows.length)db.pending.splice(i,1);else o.date=new Date().toISOString();
   save();renderOrders();renderCatalog();
