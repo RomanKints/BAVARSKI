@@ -873,7 +873,7 @@ function renderOrders(){
  }).join('');
  const shopSummary=visible.length?`<div class="v82-assembly-title v84-assembly-totals"><b>К сборке на ${esc(activeShop)}</b>${factoryRows?`<div class="v84-assembly-factories">${factoryRows}</div>`:'<small>Всё собрано</small>'}</div>`:'';
  host.innerHTML=visible.length?shopSummary+visible.map(({o,i})=>{
-  let rows=(o.rows||[]).map((r,j)=>{if(typeof r.collected!=='boolean')r.collected=false;return `<label class="itemline pending-product-line" style="align-items:center" ontouchstart="pendingRowTouchStart(event,'${o.id}','${r.row_id}')" ontouchend="pendingRowTouchEnd(event,'${o.id}','${r.row_id}')"><input type="checkbox" ${r.collected?'checked':''} onchange="toggleCollected(${i},${j},this.checked)"><span class="pending-product-name"><b>${esc(r.name)}</b><b>${r.qty} шт.</b></span><span class="tiny">Остаток: ${cloudStockLabel(r.id)}</span></label>`}).join('');
+  let rows=(o.rows||[]).map((r,j)=>{if(typeof r.collected!=='boolean')r.collected=false;return `<div class="itemline pending-product-line v85-pending-line" data-order-id="${esc(o.id)}" data-row-id="${esc(r.row_id)}" ontouchstart="pendingQtySwipeStart(event,this)" ontouchend="pendingQtySwipeEnd(event,this)"><label class="v85-pending-check"><input type="checkbox" ${r.collected?'checked':''} onchange="toggleCollected(${i},${j},this.checked)"><span><b>${esc(r.name)}</b><small class="tiny">Остаток: ${cloudStockLabel(r.id)}</small></span></label><button class="v85-pending-qty" type="button" aria-label="Изменить количество: ${esc(r.name)}, сейчас ${esc(r.qty)} шт." onclick="openPendingQty(this)"><b>${esc(r.qty)} шт.</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h8M4 20l5-1 11-11-4-4L5 15zM14 6l4 4"/></svg></button></div>`}).join('');
   const done=(o.rows||[]).filter(r=>r.collected).length;let dt=new Date(o.date);
   return `<details class="pending-card" data-disclosure="pending:${esc(o.id)}"><summary><span class="pending-summary-main"><span class="pending-summary-title">${esc(o.shop)}: ${dt.toLocaleDateString('ru-RU')}, ${dt.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}</span><span class="pending-summary-meta">${esc(setOrderDerivedStatus(o))} · ${(o.rows||[]).length} поз.</span></span><span class="pending-summary-arrow">⌄</span></summary><div class="tiny" style="margin-top:10px">Собрано ${done} из ${(o.rows||[]).length} позиций</div>${rows}<button class="btn small secondary order-camera-button" onclick="openOrderCamera('${o.id}')">📷 Сделать фото <span class="order-photo-count" data-order-photo-count="${o.id}">${localOrderPhotoCounts.get(String(o.id))||0}</span></button><button class="btn" onclick="dispatch(${i})">Отгрузить и списать</button><button class="btn small secondary" onclick="loadPending(${i})">Открыть для исправления</button><button class="btn small danger" onclick="deletePending(${i})">Удалить заявку</button></details>`
  }).join(''):`<div class="empty">Для магазина «${esc(activeShop)}» ожидающих заявок нет</div>`;
@@ -939,6 +939,48 @@ function saveShipmentPhotoToGallery(index){
 }
 function closeShipmentPhotoViewer(){const modal=document.getElementById('shipmentPhotoViewer');if(modal)modal.remove();shipmentPhotoUrls.forEach(url=>URL.revokeObjectURL(url));shipmentPhotoUrls=[];shipmentPhotoRecords=[]}
 
+let pendingQtyEdit=null;
+function pendingQtySwipeStart(e,el){if(!e.target.closest('button'))pendingRowTouchStart(e,el.dataset.orderId,el.dataset.rowId)}
+function pendingQtySwipeEnd(e,el){if(!e.target.closest('button'))pendingRowTouchEnd(e,el.dataset.orderId,el.dataset.rowId)}
+function pendingQtyLookup(orderId,rowId){
+ const order=(db.pending||[]).find(o=>String(o.id)===orderId);
+ const row=order?.rows?.find(r=>String(r.row_id)===rowId);
+ return {order,row};
+}
+function openPendingQty(button){
+ const {orderId,rowId}=button.closest('.v85-pending-line').dataset;
+ if(dispatchingOrderIds.has(orderId))return showSaveToast('Дождись завершения отгрузки');
+ const {row}=pendingQtyLookup(orderId,rowId);if(!row)return;
+ pendingQtyEdit={orderId,rowId,original:Number(row.qty)};
+ const dlg=document.getElementById('pendingQtyDialog'), field=document.getElementById('pendingQtyInput');
+ document.getElementById('pendingQtyName').textContent=row.name;
+ document.getElementById('pendingQtyStock').textContent='На складе: '+cloudStockLabel(row.id);
+ document.getElementById('pendingQtyStatus').textContent='';
+ field.value=row.qty;
+ dlg.showModal();field.focus();field.select();
+}
+function savePendingQty(event){
+ event.preventDefault();if(!pendingQtyEdit)return;
+ const dlg=document.getElementById('pendingQtyDialog'), field=document.getElementById('pendingQtyInput'), status=document.getElementById('pendingQtyStatus');
+ const {orderId,rowId,original}=pendingQtyEdit;
+ const {row}=pendingQtyLookup(orderId,rowId);
+ if(dispatchingOrderIds.has(orderId)){status.textContent='Дождись завершения отгрузки.';return}
+ if(!row){status.textContent='Товар уже убрали или отгрузили на другом устройстве.';return}
+ if(Number(row.qty)!==original){
+  pendingQtyEdit.original=Number(row.qty);
+  field.value=row.qty;
+  status.textContent='Количество уже изменилось на другом устройстве. Проверь новое значение.';
+  return;
+ }
+ const raw=field.value.trim(),qty=Number(raw);
+ if(!/^\d+$/.test(raw)||!Number.isSafeInteger(qty)||qty<1){status.textContent='Введи целое число больше нуля.';return}
+ if(qty===original){dlg.close();return}
+ const resetCheck=row.collected&&qty>original;
+ row.qty=qty;
+ if(resetCheck)row.collected=false;
+ save();dlg.close();renderOrders();
+ showSaveToast(resetCheck?'Количество обновлено. Отметь позицию заново.':'Количество обновлено');
+}
 function toggleCollected(i,j,v){let order=db.pending[i],r=order?.rows[j];if(!r)return;v=!!v;if(v){const available=cloudStockNumber(r.id);if(available===null){alert('Остаток ещё не загружен из облака.');v=false}else if(available<r.qty){if(available>0){if(!confirm(`Недостаточно товара «${r.name}» на остатке.\nВ заявке: ${r.qty} шт.\nДоступно: ${available} шт.\n\nСписать доступное количество — ${available} шт. и изменить количество в заявке?`))v=false;else r.qty=available}else{alert(`Товара «${r.name}» нет на остатке. Отметить его для отгрузки нельзя.`);v=false}}}r.collected=v;openedPendingId=order?.id||openedPendingId;save();renderOrders();}
 // Local-only photos for individual partial shipments. Image blobs never enter the synchronized app state.
 let orderPhotoDbPromise=null,localOrderPhotoCounts=new Map();

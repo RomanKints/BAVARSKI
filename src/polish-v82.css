@@ -199,3 +199,17 @@ body[data-active-screen=chat]:has(#chat[data-signed=true]) .wrap{height:calc(100
 .v84-assembly-factory{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:baseline;padding:7px 0;color:var(--text);font-size:.87rem;line-height:1.28}
 .v84-assembly-factory+.v84-assembly-factory{border-top:1px solid #4e4236}
 .v84-assembly-factory strong{color:var(--orange);text-align:right;font-size:.96rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+.pending-product-line.v85-pending-line{grid-template-columns:minmax(0,1fr) auto!important;align-items:center}
+.v85-pending-check{min-width:0;display:grid;grid-template-columns:28px minmax(0,1fr);column-gap:8px;align-items:center;cursor:pointer}
+.v85-pending-check span{min-width:0;overflow-wrap:anywhere}
+.v85-pending-check small{display:block;margin-top:3px}
+.v85-pending-qty{border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--orange);min-height:44px;min-width:56px;padding:5px 7px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:.85rem;font-variant-numeric:tabular-nums}
+.v85-pending-qty svg{width:15px;height:15px;flex:none}
+.v85-pending-dialog{width:min(calc(100% - 24px),420px);max-width:100%;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--text);padding:16px}
+.v85-pending-dialog::backdrop{background:#0009}
+.v85-pending-dialog h2{margin:0 0 9px;font-size:1.15rem}
+.v85-pending-dialog p{margin:4px 0}
+.v85-pending-dialog label{display:block;margin-top:10px;font-weight:650;font-size:.9rem}
+.v85-dialog-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:8px}
+.v85-dialog-actions .btn{margin:0}
