@@ -848,10 +848,10 @@ function checkOrderDraft(){try{const field=document.getElementById('orderDraft')
 function renderOrderReview(){let box=document.getElementById('orderReview');box.classList.remove('hidden');box.innerHTML='<div class="row between"><b>Проверка заявки</b><span class="badge">'+orderReviewRows.length+' позиций</span></div>'+orderReviewRows.map((r,i)=>{let opts=db.products.filter(p=>r.candidates.includes(p.id));let selected=db.products.find(p=>p.id===r.selectedId);if(selected&&r.selectedId!=='__new__')return `<div class="order-review-line"><b>${esc(selected.name)} ${r.qty} шт.</b></div>`;return `<div class="itemline order-review-uncertain"><div style="min-width:0;flex:1"><b>${esc(r.name)} ${r.qty} шт.</b><div class="tiny">Похожие товары из каталога — выбери подходящий</div></div><div style="min-width:48%;flex:1"><select class="field" onchange="resolveOrderRow(${i},this.value)"><option value="">Выбрать вариант</option>${opts.map(p=>`<option value="${p.id}" ${r.selectedId===p.id?'selected':''}>${esc(p.name)} · ${cloudStockLabel(p.id)} шт.</option>`).join('')}<option value="__new__" ${r.selectedId==='__new__'?'selected':''}>＋ Добавить новый товар</option></select>${r.selectedId==='__new__'?`<select class="field" onchange="setOrderNewFactory(${i},this.value)">${[...(db.factories||[FIRST,SECOND])].map(f=>`<option value="${esc(f)}" ${r.newFactory===f?'selected':''}>${esc(f)}</option>`).join('')}</select><input class="field" placeholder="Новый завод/категория (если нужно)" onchange="setOrderNewFactory(${i},this.value)">`:''}</div></div>`}).join('')+'<button class="btn" onclick="confirmOrderQueue()">Сохранить в очередь</button><button class="btn secondary" onclick="document.getElementById(\'orderReview\').classList.add(\'hidden\')">Вернуться к списку</button>'}
 function resolveOrderRow(i,value){orderReviewRows[i].selectedId=value;if(value&&value!=='__new__'){let p=db.products.find(x=>x.id===value);if(p)db.aliases[norm(orderReviewRows[i].name)]=p.name;save()}renderOrderReview()}
 function setOrderNewFactory(i,value){orderReviewRows[i].newFactory=value.trim()||FIRST}
-function confirmOrderQueue(){try{let unresolved=orderReviewRows.filter(r=>!r.selectedId);if(unresolved.length)return alert('Подтверди совпадение для каждой строки. Неизвестные товары можно добавить в каталог через пункт «Добавить как новый товар».');let rows=[];for(let r of orderReviewRows){let p;if(r.selectedId==='__new__'){p={id:crypto.randomUUID(),name:r.name,factory:r.newFactory||FIRST};if(!db.factories.includes(p.factory))db.factories.push(p.factory);db.products.push(p);cloudQueueStockEnsure(p.id,0);db.aliases[norm(r.name)]=r.name}else p=db.products.find(x=>x.id===r.selectedId);if(!p){alert('Не удалось подтвердить товар: '+r.name);return}rows.push({row_id:crypto.randomUUID(),id:p.id,name:p.name,qty:r.qty,collected:false})}db.pending.push({id:crypto.randomUUID(),shop:document.getElementById('shop').value,date:new Date().toISOString(),rows});db.current=[];orderReviewRows=[];document.getElementById('orderDraft').value='';document.getElementById('orderReview').classList.add('hidden');save();renderOrders();renderCatalog();alert('Заявка проверена и сохранена в очереди')}catch(err){console.error('BAVARSKI queue save:',err);alert('Не удалось сохранить заявку: '+(err?.message||err))}}
+function confirmOrderQueue(){try{let unresolved=orderReviewRows.filter(r=>!r.selectedId);if(unresolved.length)return alert('Подтверди совпадение для каждой строки. Неизвестные товары можно добавить в каталог через пункт «Добавить как новый товар».');let rows=[];for(let r of orderReviewRows){let p;if(r.selectedId==='__new__'){p={id:crypto.randomUUID(),name:r.name,factory:r.newFactory||FIRST};if(!db.factories.includes(p.factory))db.factories.push(p.factory);db.products.push(p);cloudQueueStockEnsure(p.id,0);db.aliases[norm(r.name)]=r.name}else p=db.products.find(x=>x.id===r.selectedId);if(!p){alert('Не удалось подтвердить товар: '+r.name);return}rows.push({row_id:crypto.randomUUID(),id:p.id,name:p.name,qty:r.qty,collected:false})}const shop=document.getElementById('shop').value;const next={id:crypto.randomUUID(),shop,date:new Date().toISOString(),rows};if(pendingPhotoDraftRef.shop===shop&&pendingPhotoDraftRef.refs.length)next.shipmentPhotoRefs=pendingPhotoDraftRef.refs;pendingPhotoDraftRef.shop=null;pendingPhotoDraftRef.refs=[];db.pending.push(next);db.current=[];orderReviewRows=[];document.getElementById('orderDraft').value='';document.getElementById('orderReview').classList.add('hidden');save();renderOrders();renderCatalog();alert('Заявка проверена и сохранена в очереди')}catch(err){console.error('BAVARSKI queue save:',err);alert('Не удалось сохранить заявку: '+(err?.message||err))}}
 function selectShop(shop){document.getElementById('shop').value=shop;renderShopButtons();renderOrders()}
 function renderShopButtons(){let current=document.getElementById('shop')?.value||'БАВ 1';document.querySelectorAll('.shop-choice').forEach(b=>b.classList.toggle('active',b.dataset.shop===current))}
-function clearOrderDraft(){document.getElementById('orderDraft').value='';document.getElementById('orderReview').classList.add('hidden');orderReviewRows=[]}
+function clearOrderDraft(){pendingPhotoDraftRef.shop=null;pendingPhotoDraftRef.refs=[];document.getElementById('orderDraft').value='';document.getElementById('orderReview').classList.add('hidden');orderReviewRows=[]}
 function renderOrders(){
  let host=document.getElementById('pendingOrders');
  let activeShop=document.getElementById('shop')?.value||'';
@@ -875,7 +875,7 @@ function renderOrders(){
  host.innerHTML=visible.length?shopSummary+visible.map(({o,i})=>{
   let rows=(o.rows||[]).map((r,j)=>{if(typeof r.collected!=='boolean')r.collected=false;return `<div class="itemline pending-product-line v85-pending-line" data-order-id="${esc(o.id)}" data-row-id="${esc(r.row_id)}" ontouchstart="pendingQtySwipeStart(event,this)" ontouchend="pendingQtySwipeEnd(event,this)"><label class="v85-pending-check"><input type="checkbox" ${r.collected?'checked':''} onchange="toggleCollected(${i},${j},this.checked)"><span><b>${esc(r.name)}</b><small class="tiny">Остаток: ${cloudStockLabel(r.id)}</small></span></label><button class="v85-pending-qty" type="button" aria-label="Изменить количество: ${esc(r.name)}, сейчас ${esc(r.qty)} шт." onclick="openPendingQty(this)"><b>${esc(r.qty)} шт.</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h8M4 20l5-1 11-11-4-4L5 15zM14 6l4 4"/></svg></button></div>`}).join('');
   const done=(o.rows||[]).filter(r=>r.collected).length;let dt=new Date(o.date);
-  return `<details class="pending-card" data-disclosure="pending:${esc(o.id)}"><summary><span class="pending-summary-main"><span class="pending-summary-title">${esc(o.shop)}: ${dt.toLocaleDateString('ru-RU')}, ${dt.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}</span><span class="pending-summary-meta">${esc(setOrderDerivedStatus(o))} · ${(o.rows||[]).length} поз.</span></span><span class="pending-summary-arrow">⌄</span></summary><div class="tiny" style="margin-top:10px">Собрано ${done} из ${(o.rows||[]).length} позиций</div>${rows}<button class="btn small secondary order-camera-button" onclick="openOrderCamera('${o.id}')">📷 Сделать фото <span class="order-photo-count" data-order-photo-count="${o.id}">${localOrderPhotoCounts.get(String(o.id))||0}</span></button><button class="btn" onclick="dispatch(${i})">Отгрузить и списать</button><button class="btn small secondary" onclick="loadPending(${i})">Открыть для исправления</button><button class="btn small danger" onclick="deletePending(${i})">Удалить заявку</button></details>`
+  return `<details class="pending-card" data-disclosure="pending:${esc(o.id)}"><summary><span class="pending-summary-main"><span class="pending-summary-title">${esc(o.shop)}: ${dt.toLocaleDateString('ru-RU')}, ${dt.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}</span><span class="pending-summary-meta">${esc(setOrderDerivedStatus(o))} · ${(o.rows||[]).length} поз.</span></span><span class="pending-summary-arrow">⌄</span></summary><div class="tiny" style="margin-top:10px">Собрано ${done} из ${(o.rows||[]).length} позиций</div>${rows}<button class="btn small secondary order-camera-button" onclick="openOrderCamera('${o.id}')">📷 Сделать фото <span class="order-photo-count" data-order-photo-count="${o.id}">${(localOrderPhotoCounts.get(String(o.id))||0)+shipmentPhotoRefs(o).length}</span></button><button class="btn" onclick="dispatch(${i})">Отгрузить и списать</button><button class="btn small secondary" onclick="loadPending(${i})">Открыть для исправления</button><button class="btn small danger" onclick="deletePending(${i})">Удалить заявку</button></details>`
  }).join(''):`<div class="empty">Для магазина «${esc(activeShop)}» ожидающих заявок нет</div>`;
  let sh=document.getElementById('shipmentHistory');
  db.shipments.sort((a,b)=>(Date.parse(b.date)||0)-(Date.parse(a.date)||0)||String(b.id||'').localeCompare(String(a.id||'')));
@@ -903,6 +903,7 @@ async function shareShipment(index){
  const e=db.shipments[index];if(!e)return;
  const d=new Date(e.date),date=d.toLocaleDateString('ru-RU'),time=d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
  const lines=[`${e.shop}, ${date}, ${time}`,...(e.dispatcherName?[`Отгрузил: ${e.dispatcherName}`]:[]),...(e.rows||[]).map(r=>`${r.name} - ${r.qty}`)],text=lines.join('\n'),title=`Заявка ${e.shop}`;
+ if(Array.isArray(e.shipmentPhotoRefs)&&e.shipmentPhotoRefs.length)return shareShipmentWithCloudPhotos(e,title,text);
  let files=[];
  try{const records=await photoGetOwner(String(e.id));files=records.sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)).map((r,i)=>new File([r.blob],`BAVARSKI-${String(e.shop||'shop').replace(/[^a-z0-9а-я_-]/gi,'_')}-${i+1}.${(r.blob.type||'image/jpeg').includes('png')?'png':(r.blob.type||'').includes('heic')?'heic':'jpg'}`,{type:r.blob.type||'image/jpeg',lastModified:r.createdAt||Date.now()}))}
  catch(err){console.warn('Local shipment photos:',err)}
@@ -913,14 +914,30 @@ async function shareShipment(index){
  catch(err){if(err?.name==='AbortError')return;console.warn('Order text share failed:',err);alert('Не удалось открыть отправку текста заявки: '+(err?.message||err));return}
  shipmentShareFlow={shop:e.shop,files,index:0};renderShipmentShareFlow();
 }
+async function shareShipmentWithCloudPhotos(shipment,title,text){
+ if(!navigator.share){
+  shareText(text,title);alert('Браузер не поддерживает отправку фото через системное меню. Открой фото в истории, чтобы сохранить их.');return;
+ }
+ // Start the unchanged text share immediately so Safari retains the click gesture.
+ try{await navigator.share({title,text})}
+ catch(err){if(err?.name!=='AbortError')alert('Не удалось открыть отправку текста заявки: '+(err?.message||err));return}
+ const records=await loadShipmentPhotoRecords(shipment);
+ const files=records.sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)).map((r,i)=>{
+  const mime=r.blob.type||'image/jpeg',ext=mime.includes('png')?'png':mime.includes('heic')?'heic':mime.includes('webp')?'webp':'jpg';
+  return new File([r.blob],`BAVARSKI-${String(shipment.shop||'shop').replace(/[^a-z0-9а-я_-]/gi,'_')}-${i+1}.${ext}`,{type:mime,lastModified:r.createdAt||Date.now()});
+ });
+ if(!files.length){if(shipmentPhotoRefs(shipment).length)alert('Фото не загрузились. Проверь подключение и открой их из истории.');return}
+ if(!navigator.canShare?.({files:[files[0]]})){alert('Текст отправлен отдельно. Этот браузер не поддерживает отправку фотографий через системное меню.');return}
+ shipmentShareFlow={shop:shipment.shop,files,index:0};renderShipmentShareFlow();
+}
 function setPendingOpen(id,isOpen){if(isOpen)openedPendingId=id;else if(openedPendingId===id)openedPendingId=null}
 function toggleShipmentHistory(event,button){event.preventDefault();event.stopPropagation();const detail=button?.closest('details.shipment-card');if(!detail)return;const id=detail.dataset.shipmentId;if(detail.open){detail.open=false;openedShipmentIds.delete(id)}else{detail.open=true;openedShipmentIds.add(id)}}
 let shipmentPhotoUrls=[],shipmentPhotoRecords=[];
 async function viewShipmentPhotos(shipmentId){
  const shipment=(db.shipments||[]).find(x=>String(x.id)===String(shipmentId));if(!shipment)return;
  try{
-  const records=await photoGetOwner(String(shipmentId));
-  if(!records.length){if(Number(shipment.photoCount)>0)alert('Фото сохранены на другом устройстве.');else alert('К этой отгрузке фотографии не прикреплены.');return}
+  const records=await loadShipmentPhotoRecords(shipment);
+  if(!records.length){if(shipmentPhotoRefs(shipment,true).length)alert(shipmentPhotoRefs(shipment).length?'Фото не загрузились. Проверь подключение к складу и попробуй снова.':'Срок хранения фото истёк (30 дней).');else if(Number(shipment.photoCount)>0)alert('Фото сохранены на другом устройстве.');else alert('К этой отгрузке фотографии не прикреплены.');return}
   closeShipmentPhotoViewer();shipmentPhotoRecords=records.sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
   const backdrop=document.createElement('div');backdrop.id='shipmentPhotoViewer';backdrop.className='modal-backdrop shipment-photo-backdrop';backdrop.onclick=e=>{if(e.target===backdrop)closeShipmentPhotoViewer()};
   const images=shipmentPhotoRecords.map((r,i)=>{const url=URL.createObjectURL(r.blob);shipmentPhotoUrls.push(url);return `<figure class="shipment-photo-item"><img src="${url}" alt="Фото отгрузки ${i+1}"><figcaption>Фото ${i+1} из ${shipmentPhotoRecords.length}</figcaption><button class="btn small secondary" onclick="saveShipmentPhotoToGallery(${i})">Сохранить в Фото</button></figure>`}).join('');
@@ -985,12 +1002,126 @@ function toggleCollected(i,j,v){let order=db.pending[i],r=order?.rows[j];if(!r)r
 // Local-only photos for individual partial shipments. Image blobs never enter the synchronized app state.
 let orderPhotoDbPromise=null,localOrderPhotoCounts=new Map();
 function orderPhotoDb(){if(orderPhotoDbPromise)return orderPhotoDbPromise;orderPhotoDbPromise=new Promise((resolve,reject)=>{if(!('indexedDB' in window))return reject(new Error('IndexedDB недоступен'));const req=indexedDB.open('bavarski-local-order-photos',1);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains('photos')){const store=db.createObjectStore('photos',{keyPath:'id'});store.createIndex('ownerId','ownerId',{unique:false})}};req.onsuccess=()=>{const database=req.result;try{navigator.storage?.persist?.().catch(()=>{})}catch(e){}resolve(database)};req.onerror=()=>reject(req.error||new Error('Не удалось открыть локальное хранилище фото'))});return orderPhotoDbPromise}
-async function photoPut(ownerId,file,shop){const dbi=await orderPhotoDb(),record={id:crypto.randomUUID(),ownerId:String(ownerId),orderId:String(ownerId),shop:String(shop||''),shipmentId:null,blob:file,createdAt:Date.now()};await new Promise((resolve,reject)=>{const tx=dbi.transaction('photos','readwrite');tx.objectStore('photos').put(record);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});return record}
-async function photoGetOwner(ownerId){const dbi=await orderPhotoDb();return await new Promise((resolve,reject)=>{const tx=dbi.transaction('photos','readonly'),req=tx.objectStore('photos').index('ownerId').getAll(String(ownerId));req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error)})}
+async function photoPut(ownerId,file,shop,retentionUntil){const dbi=await orderPhotoDb(),record={id:crypto.randomUUID(),ownerId:String(ownerId),orderId:String(ownerId),shop:String(shop||''),shipmentId:null,blob:file,createdAt:Date.now(),retentionUntil};await new Promise((resolve,reject)=>{const tx=dbi.transaction('photos','readwrite');tx.objectStore('photos').put(record);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});return record}
+async function photoGetOwner(ownerId){const dbi=await orderPhotoDb();return await new Promise((resolve,reject)=>{const tx=dbi.transaction('photos','readonly'),req=tx.objectStore('photos').index('ownerId').getAll(String(ownerId));req.onsuccess=()=>resolve((req.result||[]).filter(r=>!r.retentionUntil||r.retentionUntil>Date.now()));req.onerror=()=>reject(req.error)})}
 async function photoMoveOwner(from,to){const records=await photoGetOwner(from);if(!records.length){localOrderPhotoCounts.delete(String(from));return 0}const dbi=await orderPhotoDb();await new Promise((resolve,reject)=>{const tx=dbi.transaction('photos','readwrite'),store=tx.objectStore('photos');records.forEach(r=>{r.ownerId=String(to);r.shipmentId=String(to);store.put(r)});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});localOrderPhotoCounts.delete(String(from));return records.length}
 async function photoDeleteOwner(ownerId){const records=await photoGetOwner(ownerId);if(!records.length)return;const dbi=await orderPhotoDb();await new Promise((resolve,reject)=>{const tx=dbi.transaction('photos','readwrite'),store=tx.objectStore('photos');records.forEach(r=>store.delete(r.id));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})}
-async function photoRefreshOrderCounts(){try{const dbi=await orderPhotoDb();const all=await new Promise((resolve,reject)=>{const req=dbi.transaction('photos','readonly').objectStore('photos').getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error)});localOrderPhotoCounts.clear();const pendingIds=new Set((db.pending||[]).map(o=>String(o.id))),validIds=new Set([...pendingIds,...(db.shipments||[]).map(s=>String(s.id))]);const orphanIds=[];for(const r of all){if(!validIds.has(String(r.ownerId)))orphanIds.push(r.id);else if(pendingIds.has(String(r.ownerId)))localOrderPhotoCounts.set(String(r.ownerId),(localOrderPhotoCounts.get(String(r.ownerId))||0)+1)}if(orphanIds.length){const tx=dbi.transaction('photos','readwrite'),store=tx.objectStore('photos');orphanIds.forEach(id=>store.delete(id))}if(document.getElementById('orders')?.classList.contains('active'))renderOrders()}catch(e){console.warn('Local photo storage unavailable:',e)}}
-function openOrderCamera(orderId){const order=(db.pending||[]).find(o=>String(o.id)===String(orderId));if(!order)return;const input=document.createElement('input');input.type='file';input.accept='image/*';input.capture='environment';input.multiple=true;input.style.display='none';document.body.appendChild(input);input.onchange=async()=>{try{const files=[...(input.files||[])].filter(f=>f.type.startsWith('image/'));if(!files.length)return;for(const file of files)await photoPut(orderId,file,order.shop);const count=(localOrderPhotoCounts.get(String(orderId))||0)+files.length;localOrderPhotoCounts.set(String(orderId),count);playSound('camera','ui');renderOrders();alert(`Сохранено фотографий: ${files.length}. Они останутся только на этом устройстве и прикрепятся к следующей отгрузке отмеченных товаров.`)}catch(e){alert('Не удалось сохранить фото локально: '+(e.message||e))}finally{input.remove()}};input.oncancel=()=>input.remove();input.click()}
+async function photoRefreshOrderCounts(){try{const dbi=await orderPhotoDb();const all=await new Promise((resolve,reject)=>{const req=dbi.transaction('photos','readonly').objectStore('photos').getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error)});localOrderPhotoCounts.clear();const pendingIds=new Set((db.pending||[]).map(o=>String(o.id))),validIds=new Set([...pendingIds,...(db.shipments||[]).map(s=>String(s.id))]);const pendingCloudPhotoIds=new Set((db.pending||[]).flatMap(o=>shipmentPhotoRefs(o).map(ref=>ref.path.split('/')[1].slice(0,-4))));const orphanIds=[];for(const r of all){if(!validIds.has(String(r.ownerId))||(r.retentionUntil&&r.retentionUntil<=Date.now()))orphanIds.push(r.id);else if(pendingIds.has(String(r.ownerId))&&!pendingCloudPhotoIds.has(r.id))localOrderPhotoCounts.set(String(r.ownerId),(localOrderPhotoCounts.get(String(r.ownerId))||0)+1)}if(orphanIds.length){const tx=dbi.transaction('photos','readwrite'),store=tx.objectStore('photos');orphanIds.forEach(id=>store.delete(id))}if(document.getElementById('orders')?.classList.contains('active'))renderOrders()}catch(e){console.warn('Local photo storage unavailable:',e)}}
+function openOrderCamera(orderId){
+ orderId=String(orderId);
+ if(photoUploadingOrderIds.has(orderId)||dispatchingOrderIds.has(orderId))return showSaveToast('Дождись завершения текущего действия');
+ if(!(db.pending||[]).some(o=>String(o.id)===orderId))return;
+ const input=document.createElement('input');input.type='file';input.accept='image/*';input.capture='environment';input.multiple=true;input.style.display='none';document.body.appendChild(input);
+ input.onchange=async()=>{
+  const files=[...(input.files||[])].filter(f=>f.type.startsWith('image/')||/\.(?:jpe?g|png|heic|heif|webp)$/i.test(f.name));
+  if(!files.length){input.remove();return}
+  photoUploadingOrderIds.add(orderId);showSaveToast('Сохраняю фото…');
+  try{await storeAssemblyPhotos(orderId,files)}catch(e){alert('Не удалось завершить сохранение фото: '+(e.message||e))}
+  finally{photoUploadingOrderIds.delete(orderId);input.remove()}
+ };
+ input.oncancel=()=>input.remove();input.click();
+}
+const shipmentPhotoBucket='bavarski-shipment-photos';
+const shipmentPhotoLifetime=30*24*60*60*1000;
+const shipmentPhotoLimit=500000;
+const photoUploadingOrderIds=new Set(),pendingPhotoDraftRef={shop:null,refs:[]};
+const photoPathFormat=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.jpg$/i;
+function shipmentPhotoRefs(item,includeExpired=false){
+ const refs=Array.isArray(item?.shipmentPhotoRefs)?item.shipmentPhotoRefs:[];
+ return [...new Map(refs.filter(r=>typeof r?.path==='string'&&photoPathFormat.test(r.path)&&Number.isFinite(r.createdAt)&&(includeExpired||r.createdAt>Date.now()-shipmentPhotoLifetime)).map(r=>[r.path,r])).values()];
+}
+async function resizeShipmentPhoto(file){
+ const url=URL.createObjectURL(file),img=new Image();
+ try{
+  await new Promise((ok,fail)=>{img.onload=ok;img.onerror=()=>fail(new Error('Формат фотографии не удалось открыть'));img.src=url});
+  if(!img.naturalWidth||!img.naturalHeight)throw new Error('Пустое изображение');
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{alpha:false});
+  let maxEdge=1450;
+  for(let n=0;n<5;n++){
+   const scale=Math.min(1,maxEdge/Math.max(img.naturalWidth,img.naturalHeight));
+   canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+   for(const quality of [.84,.73,.60]){
+    const jpg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));
+    if(jpg?.type==='image/jpeg'&&jpg.size>0&&jpg.size<=shipmentPhotoLimit)return jpg;
+   }
+   maxEdge=Math.round(maxEdge*.75);
+  }
+  throw new Error('Фото не удалось сжать до 500 КБ');
+ }finally{URL.revokeObjectURL(url)}
+}
+async function photoDeleteLocalRecords(ids){
+ if(!ids.length)return;
+ const dbi=await orderPhotoDb();
+ await new Promise((resolve,reject)=>{const tx=dbi.transaction('photos','readwrite');ids.forEach(id=>tx.objectStore('photos').delete(id));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});
+}
+async function loadShipmentPhotoRecords(item){
+ const refs=shipmentPhotoRefs(item);
+ const livePaths=new Set(refs.map(r=>r.path));
+ const expiredIds=new Set(shipmentPhotoRefs(item,true).filter(r=>!livePaths.has(r.path)).map(r=>r.path.split('/')[1].slice(0,-4)));
+ const local=(await photoGetOwner(String(item.id)).catch(()=>[])).filter(r=>!expiredIds.has(r.id));
+ if(!refs.length)return local;
+ const ids=new Set(refs.map(r=>r.path.split('/')[1].slice(0,-4)));
+ const remote=await Promise.allSettled(refs.map(async r=>{
+  const {data,error}=await cloudClient.storage.from(shipmentPhotoBucket).download(r.path);
+  if(error||!data?.size)throw new Error('Не удалось загрузить фото из облака');
+  return {id:r.path.split('/')[1].slice(0,-4),createdAt:r.createdAt,blob:data};
+ }));
+ const fetched=remote.filter(x=>x.status==='fulfilled').map(x=>x.value);
+ const found=new Set(fetched.map(x=>x.id));
+ return [...fetched,...local.filter(x=>!ids.has(x.id)||!found.has(x.id))];
+}
+async function storeAssemblyPhotos(orderId,files){
+ let cloudSaved=0,localOnly=0,failed=0;
+ const assigned=[];
+ for(const file of files){
+  const current=(db.pending||[]).find(o=>String(o.id)===orderId);
+  if(!current){failed++;continue}
+  try{
+   const savedLocally=await photoPut(orderId,file,current.shop,Date.now()+shipmentPhotoLifetime).catch(()=>null);
+   const record=savedLocally||{id:crypto.randomUUID()};
+   try{
+    if(!cloudReady||!cloudClient)throw new Error('Склад не подключён');
+    const blob=await resizeShipmentPhoto(file);
+    if(!await waitForPendingPhotoSync(orderId,[]))throw new Error('Заявка ещё не синхронизировалась');
+    const path=orderId+'/'+record.id+'.jpg';
+    if(!photoPathFormat.test(path))throw new Error('Заявка старого формата');
+    const {error}=await cloudClient.storage.from(shipmentPhotoBucket).upload(path,blob,{contentType:'image/jpeg',cacheControl:'0',upsert:false});
+    if(error)throw error;
+    if(!(db.pending||[]).some(o=>String(o.id)===orderId))throw new Error('Заявка уже закрыта на другом устройстве');
+    assigned.push({path,createdAt:Date.now(),localId:record.id});cloudSaved++;
+   }catch(e){if(savedLocally)localOnly++;else failed++;console.warn('Assembly image not saved to cloud:',e?.message||e)}
+  }catch(e){failed++;console.warn('Assembly image could not be saved:',e?.message||e)}
+ }
+ const current=(db.pending||[]).find(o=>String(o.id)===orderId);
+ if(current){
+  if(assigned.length){
+   current.shipmentPhotoRefs=[...shipmentPhotoRefs(current),...assigned.map(({path,createdAt})=>({path,createdAt}))];save();
+   const confirmed=await waitForPendingPhotoSync(orderId,assigned.map(a=>a.path));
+   if(confirmed)await photoDeleteLocalRecords(assigned.map(x=>x.localId)).catch(()=>{});
+   else{localOnly+=cloudSaved;cloudSaved=0;}
+  }
+  await photoRefreshOrderCounts();
+ }else{failed+=localOnly+cloudSaved;localOnly=0;cloudSaved=0;}
+ playSound('camera','ui');renderOrders();
+ const parts=[];
+ if(cloudSaved)parts.push('В облако на 30 дней: '+cloudSaved+'. После отгрузки их увидят в истории на подключённых устройствах.');
+ if(localOnly)parts.push('Пока только на этом устройстве: '+localOnly+'. Облачное сохранение не подтвердилось.');
+ if(failed)parts.push('Не удалось прикрепить: '+failed+'.');
+ alert(parts.join('\n'));
+}
+async function waitForPendingPhotoSync(orderId,expectedPaths){
+ for(let attempt=0;attempt<14;attempt++){
+  const pending=(db.pending||[]).find(o=>String(o.id)===orderId);
+  if(!pending||!expectedPaths.every(path=>shipmentPhotoRefs(pending).some(r=>r.path===path)))return false;
+  const waiting=cloudOpQueue.some(op=>op.collection==='pending'&&String(op.entityId)===orderId);
+  if(!waiting)return true;
+  if(attempt===3)void cloudDrainMetaOps();
+  await new Promise(resolve=>setTimeout(resolve,300));
+ }
+ return false;
+}
+
 let dispatchingOrderIds=new Set();
 async function resolveDispatchEmployee(){
  if(!chatEmployee&&cloudClient){try{const {data,error}=await cloudClient.rpc('chat_me');if(!error&&data?.id)chatEmployee=data}catch(e){console.warn('Не удалось получить профиль сотрудника для отгрузки:',e)}}
@@ -1003,6 +1134,7 @@ async function resolveDispatchEmployee(){
 async function dispatch(i){
  const o=db.pending[i];
  if(!o||dispatchingOrderIds.has(String(o.id)))return;
+ if(photoUploadingOrderIds.has(String(o.id)))return showSaveToast('Сначала дождись сохранения фото');
  const orderId=String(o.id);
  dispatchingOrderIds.add(orderId);
  try{
@@ -1030,12 +1162,16 @@ async function dispatch(i){
   for(const r of selected){const id=String(r.id);confirmedTotals.set(id,(confirmedTotals.get(id)||0)+(Number(r.qty)||0))}
   for(const [id,total] of confirmedTotals){const available=cloudStockNumber(id);if(available===null||available<total)throw new Error(`Недостаточный или не загруженный остаток: ${selected.find(r=>String(r.id)===id)?.name||id}`)}
   // Read photo count before changing the local owner from the pending order to its shipment.
-  const localPhotos=await photoGetOwner(orderId);
-  const shipped={...o,id:crypto.randomUUID(),date:new Date().toISOString(),rows:structuredClone(selected),photoCount:localPhotos.length,dispatcherId:dispatcher.id,dispatcherName:dispatcher.name};
+  const localPhotos=await photoGetOwner(orderId).catch(()=>[]);
+  const refPhotos=shipmentPhotoRefs(o);
+  const reflectedIds=new Set(refPhotos.map(r=>r.path.split('/')[1].slice(0,-4)));
+  const shipped={...o,id:crypto.randomUUID(),date:new Date().toISOString(),rows:structuredClone(selected),photoCount:localPhotos.filter(r=>!reflectedIds.has(r.id)).length+refPhotos.length,dispatcherId:dispatcher.id,dispatcherName:dispatcher.name};
+  if(refPhotos.length)shipped.shipmentPhotoRefs=refPhotos;else delete shipped.shipmentPhotoRefs;
   for(const [id,total] of confirmedTotals){if(!cloudQueueStockDelta(id,-total))throw new Error(`Не удалось поставить списание товара «${selected.find(r=>String(r.id)===id)?.name||id}» в очередь синхронизации.`)}
   if(localPhotos.length)await photoMoveOwner(orderId,String(shipped.id));
   localOrderPhotoCounts.delete(orderId);
   db.shipments.unshift(shipped);
+  delete o.shipmentPhotoRefs;
   o.rows=(o.rows||[]).filter(r=>!r.collected);
   if(!o.rows.length)db.pending.splice(i,1);else o.date=new Date().toISOString();
   save();renderOrders();renderCatalog();
@@ -1049,7 +1185,7 @@ async function dispatch(i){
  }
 }
 
-function loadPending(i){let o=db.pending[i];if(!o)return;document.getElementById('shop').value=o.shop;renderShopButtons();document.getElementById('orderDraft').value=o.rows.map(r=>`${r.name} — ${r.qty}`).join('\n');db.pending.splice(i,1);save();renderOrders();checkOrderDraft()}
+function loadPending(i){let o=db.pending[i];if(!o)return;pendingPhotoDraftRef.shop=o.shop;pendingPhotoDraftRef.refs=shipmentPhotoRefs(o);document.getElementById('shop').value=o.shop;renderShopButtons();document.getElementById('orderDraft').value=o.rows.map(r=>`${r.name} — ${r.qty}`).join('\n');db.pending.splice(i,1);save();renderOrders();checkOrderDraft()}
 function deletePending(i){const order=db.pending[i];if(confirm('Удалить заявку из очереди?')){if(order?.id)photoDeleteOwner(String(order.id)).catch(()=>{});localOrderPhotoCounts.delete(String(order?.id||''));db.pending.splice(i,1);save();renderOrders()}}
 function copyOrder(){let text=`ЗАЯВКА — ${document.getElementById('shop').value}\n\n`+document.getElementById('orderDraft').value;if(!document.getElementById('orderDraft').value.trim())return alert('Заявка пустая');if(navigator.clipboard?.writeText)navigator.clipboard.writeText(text).then(()=>alert('Текст скопирован')).catch(()=>prompt('Скопируй текст',text));else prompt('Скопируй текст',text)}
 function backup(){let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`BAVARSKI-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();URL.revokeObjectURL(a.href)}function restore(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!Array.isArray(x.products))throw Error();if(!confirm('Заменить текущие данные содержимым копии?'))return;db={...defaults,...x};save();location.reload()}catch(err){alert('Файл не похож на резервную копию BAVARSKI')}};r.readAsText(f)}
