@@ -239,3 +239,10 @@ body[data-active-screen=chat]:has(#chat[data-signed=true]) .wrap{height:calc(100
 .v89-chat-notice{margin:10px 0 0;padding:10px;background:var(--panel2);border-radius:9px;overflow-wrap:anywhere}
 .v89-chat-search-banner{display:flex;justify-content:space-between;align-items:center;gap:6px;flex:none;overflow-wrap:anywhere}
 .v89-chat-search-banner span{min-width:0}
+
+/* Center the labels on the whole control, not on the space after the icon. */
+#home .menu .v82-home-quick button:not(.hidden){position:relative;grid-template-columns:minmax(0,1fr);padding-inline:48px!important;text-align:center}
+#home .menu .v82-home-quick button strong{grid-column:1;justify-self:center;width:100%}
+#home .v82-home-quick .v82-home-icon{position:absolute;inset-inline-start:10px;top:50%;transform:translateY(-50%)}
+#shipmentHistory .shipment-card > .v81-ellipsis > summary{position:relative;justify-content:center;text-align:center;padding-inline:24px}
+#shipmentHistory .shipment-card > .v81-ellipsis > summary::after{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%)}

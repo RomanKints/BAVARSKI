@@ -175,7 +175,7 @@ clearAction.onclick=async()=>{
  try{
   searchInput.value='';searchBanner.hidden=true;
   const {deleted,mediaFailed}=await chatOwnerClearAll();
-  message='Чат очищен. Удалено сообщений: '+deleted+'.'+(mediaFailed?' Часть вложений не удалось удалить из хранилища.':'');
+  message='Чат очищен. Удалено сообщений: '+deleted+'.'+(mediaFailed?' Вложения, которые не удалось удалить сразу, очистит сервер.':'');
  }catch(e){message='Не удалось очистить чат: '+(e.message||'ошибка')}
  finally{clearBusy=false;[clearAction,cancelClear,sheetBack,sheetClose].forEach(b=>b.disabled=false);}
  settingsView('admin',message);
