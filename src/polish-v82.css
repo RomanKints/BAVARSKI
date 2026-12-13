@@ -213,3 +213,29 @@ body[data-active-screen=chat]:has(#chat[data-signed=true]) .wrap{height:calc(100
 .v85-pending-dialog label{display:block;margin-top:10px;font-weight:650;font-size:.9rem}
 .v85-dialog-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:8px}
 .v85-dialog-actions .btn{margin:0}
+
+/* V89: full-width home actions and one accessible, scrollable chat settings dialog. */
+#home .menu .v82-home-quick{grid-template-columns:minmax(0,1fr)}
+#home .menu .v82-home-quick button:not(.hidden){align-items:center}
+#home .menu .v82-home-quick .v82-home-icon{grid-row:1}
+.v89-chat-dialog{box-sizing:border-box;width:min(34rem,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:0;margin:auto;overflow:hidden;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--text);box-shadow:0 12px 50px #0009}
+.v89-chat-dialog[open]{display:flex;flex-direction:column}
+.v89-chat-dialog::backdrop{background:#000a}
+.v89-chat-dialog [hidden],.v89-chat-search-banner[hidden]{display:none!important}
+.v89-chat-dialog-head{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:10px;border-bottom:1px solid var(--line)}
+.v89-chat-dialog-head h2{flex:1 1 110px;margin:0;font-size:1rem;line-height:1.2;overflow-wrap:anywhere;outline:none}
+.v89-chat-dialog-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px}
+.v89-chat-dialog .btn,.v89-chat-search-banner .btn{min-height:44px;min-width:0;margin:0;white-space:normal;overflow-wrap:anywhere}
+.v89-chat-dialog .chat-head-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.v89-chat-dialog .chat-head-actions button,.v89-chat-profile button,.v89-chat-dialog #chatOwnerTools button{width:100%}
+.v89-chat-profile label{display:block;margin-top:8px}
+.v89-chat-dialog #chatAdmin{margin:0;padding:0;border:0;background:transparent;box-shadow:none}
+.v89-chat-dialog #chatAdmin>.row{flex-wrap:wrap}
+.v89-chat-dialog #chatAdmin>.row>.field{flex:1 1 8rem;min-width:0}
+.v89-chat-dialog .chat-admin-list .product{display:block;min-width:0;overflow-wrap:anywhere}
+.v89-chat-dialog .chat-admin-list .product .row{flex-wrap:wrap;margin-top:6px}
+.v89-chat-search-form,.v89-chat-wipe{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.v89-chat-search-form label,.v89-chat-search-form .field,.v89-chat-wipe p{grid-column:1/-1;margin:0}
+.v89-chat-notice{margin:10px 0 0;padding:10px;background:var(--panel2);border-radius:9px;overflow-wrap:anywhere}
+.v89-chat-search-banner{display:flex;justify-content:space-between;align-items:center;gap:6px;flex:none;overflow-wrap:anywhere}
+.v89-chat-search-banner span{min-width:0}

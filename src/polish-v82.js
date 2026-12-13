@@ -8,6 +8,7 @@ const icon=(name)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
  box:'<path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 5 9-5M12 12v9"/>',
  share:'<path d="M12 15V3m-4 4 4-4 4 4M5 12v8h14v-8"/>',
  check:'<path d="m5 13 4 4L19 7"/>',gear:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>',
+ history:'<path d="M3 12a9 9 0 1 1 2.6 6.4M3 6v6h6m3-5v5l3 2"/>',
  dots:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
  lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/>',
  mic:'<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3"/>',
@@ -100,12 +101,85 @@ renderCatalog();
 
 const chat=q('#chat'),login=q('#chatLogin'),body=q('#chatBody'),head=q('.chat-head',chat),userName=q('#chatMe');
 const chatSub=el('p','v82-sub','Вход под своим именем');
-const menu=q('.v81-chat-options',chat),menuSummary=q('summary',menu);
-menuSummary.replaceChildren(el('span','v82-menu-dots','⋯'));menuSummary.setAttribute('aria-label','Профиль, звук и уведомления');menuSummary.title='Профиль, звук и уведомления';
-heading(chat,'КОМАНДА','Чат сотрудников',chatSub);
-q('.v82-pagehead',chat).append(menu);
-const settings=q('.chat-head-actions',menu),searchMenu=q('.v81-chat-search',chat);
-const pop=el('div','v82-chat-pop');menu.append(pop);pop.append(searchMenu,settings);
+const oldMenu=q('.v81-chat-options',chat);
+const settings=q('.chat-head-actions',oldMenu),searchRow=q('.chat-tools-row',chat);
+const menu=button('dots','Настройки чата',()=>settingsView('menu'));
+menu.setAttribute('aria-haspopup','dialog');
+heading(chat,'КОМАНДА','Чат сотрудников',chatSub,menu);
+const sheet=el('dialog','v89-chat-dialog');
+sheet.setAttribute('aria-labelledby','chatSettingsTitle');
+const sheetHead=el('header','v89-chat-dialog-head'),sheetTitle=el('h2',null,'Настройки чата');
+sheetTitle.id='chatSettingsTitle';sheetTitle.tabIndex=-1;
+const sheetClose=el('button','btn secondary','Закрыть');sheetClose.type='button';
+const sheetBack=el('button','btn secondary','Назад');sheetBack.type='button';
+const sheetScroll=el('div','v89-chat-dialog-scroll');
+sheetHead.append(sheetBack,sheetTitle,sheetClose);sheet.append(sheetHead,sheetScroll);document.body.append(sheet);
+const adminPanel=q('#chatAdmin'),profilePanel=q('#chatProfile'),profileBody=el('div','v89-chat-profile');
+profileBody.append(...[...profilePanel.children].filter(n=>n.tagName!=='SUMMARY'));profilePanel.remove();
+const notice=el('p','v89-chat-notice');notice.setAttribute('role','status');notice.hidden=true;
+const searchButton=el('button','btn secondary','Поиск по переписке');searchButton.type='button';settings.prepend(searchButton);
+const searchInput=q('#chatSearchInput'),searchReset=q('button',searchRow),searchSubmit=el('button','btn','Найти');searchSubmit.type='submit';
+searchInput.removeAttribute('oninput');searchInput.required=true;searchInput.minLength=2;
+searchReset.removeAttribute('onclick');searchReset.type='button';
+const searchForm=el('form','v89-chat-search-form');
+const searchLabel=el('label',null,'Что найти');searchLabel.htmlFor=searchInput.id;
+searchForm.append(searchLabel,searchInput,searchSubmit,searchReset);
+const searchBanner=el('div','v89-chat-search-banner');searchBanner.hidden=true;
+const searchText=el('span'),resetResults=el('button','btn secondary','Сбросить');resetResults.type='button';
+searchBanner.append(searchText,resetResults);q('#chatMessages').before(searchBanner);
+const clearEntry=q('[onclick="chatOwnerClearAll()"]',adminPanel);
+clearEntry.removeAttribute('onclick');clearEntry.type='button';
+const clearBox=el('div','v89-chat-wipe');
+clearBox.append(el('p',null,'Удалить все сообщения и вложения у всех сотрудников? Это действие нельзя отменить.'));
+const clearAction=el('button','btn danger','Да, удалить всё');clearAction.type='button';
+const cancelClear=el('button','btn secondary','Отмена');cancelClear.type='button';
+clearBox.append(cancelClear,clearAction);
+const chatViews={menu:settings,profile:profileBody,admin:adminPanel,search:searchForm,wipe:clearBox};
+const titles={menu:'Настройки чата',profile:'Мой профиль и PIN',admin:'Управление сотрудниками',search:'Поиск по переписке',wipe:'Очистить чат?'};
+let currentChatView='menu',clearBusy=false;
+adminPanel.classList.remove('hidden');
+sheetScroll.append(...Object.values(chatViews),notice);
+oldMenu.remove();
+function closeSettings(){if(!clearBusy&&sheet.open)sheet.close()}
+function settingsView(name,message=''){
+ if(!chatEmployee||!chat.classList.contains('active'))return;
+ if(name==='admin'&&!['admin','owner'].includes(chatEmployee.role))name='menu';
+ if(name==='wipe'&&chatEmployee.role!=='owner')return;
+ currentChatView=name;
+ for(const [key,view] of Object.entries(chatViews))view.hidden=key!==name;
+ notice.hidden=!message;notice.textContent=message;
+ sheetTitle.textContent=titles[name];sheetBack.hidden=name==='menu';
+ if(!sheet.open)sheet.showModal();
+ sheetScroll.scrollTop=0;sheetTitle.focus();
+}
+sheetBack.onclick=()=>settingsView(currentChatView==='wipe'?'admin':'menu');
+sheetClose.onclick=closeSettings;
+sheet.addEventListener('cancel',e=>{e.preventDefault();closeSettings()});
+sheet.addEventListener('click',e=>{if(e.target===sheet){const r=sheet.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeSettings()}});
+chatOpenProfile=()=>settingsView('profile');
+chatToggleAdminPanel=()=>{settingsView('admin');chatAdminRefresh()};
+searchButton.onclick=()=>settingsView('search');
+searchForm.onsubmit=e=>{e.preventDefault();if(searchInput.value.trim().length<2)return;searchText.textContent='Поиск: '+searchInput.value.trim();searchBanner.hidden=false;closeSettings();chatSearch()};
+searchReset.onclick=resetResults.onclick=()=>{searchInput.value='';searchBanner.hidden=true;chatSearchActive=false;closeSettings();chatLoadMessages()};
+const soundButton=q('[onclick="chatToggleSound()"]',settings);
+function labelChatSound(){const on=soundGetPrefs().chat;soundButton.textContent='Звук чата: '+(on?'вкл.':'выкл.');soundButton.setAttribute('aria-pressed',String(on))}
+soundButton.removeAttribute('onclick');soundButton.onclick=()=>{soundSavePrefs({chat:!soundGetPrefs().chat});labelChatSound()};labelChatSound();
+q('[onclick="chatLogout()"]',settings).addEventListener('click',closeSettings);
+clearEntry.onclick=()=>settingsView('wipe');
+cancelClear.onclick=()=>settingsView('admin');
+clearAction.onclick=async()=>{
+ if(clearBusy||currentChatView!=='wipe'||chatEmployee?.role!=='owner')return;
+ clearBusy=true;[clearAction,cancelClear,sheetBack,sheetClose].forEach(b=>b.disabled=true);
+ notice.textContent='Очищаем переписку…';notice.hidden=false;
+ let message;
+ try{
+  searchInput.value='';searchBanner.hidden=true;
+  const {deleted,mediaFailed}=await chatOwnerClearAll();
+  message='Чат очищен. Удалено сообщений: '+deleted+'.'+(mediaFailed?' Часть вложений не удалось удалить из хранилища.':'');
+ }catch(e){message='Не удалось очистить чат: '+(e.message||'ошибка')}
+ finally{clearBusy=false;[clearAction,cancelClear,sheetBack,sheetClose].forEach(b=>b.disabled=false);}
+ settingsView('admin',message);
+};
 head.hidden=true;
 const guide=q('.v81-login-guide',login),guideLabels=qa('strong',guide);
 guideLabels[0].textContent='Общая база';guideLabels[1].remove();
@@ -131,6 +205,9 @@ const authSync=()=>{
  const signed=!body.classList.contains('hidden');
  const ready=Boolean(cloudClient&&q('#globalCloudStatus')?.className.match(/cloud-ready/));
  chat.dataset.signed=String(signed);menu.hidden=!signed;guide.hidden=signed;admin.hidden=signed;
+ if(!signed)closeSettings();
+ if(signed&&sheet.open&&currentChatView==='admin'&&!['admin','owner'].includes(chatEmployee?.role))settingsView('menu');
+ labelChatSound();
  chatSub.textContent=signed?'Общий чат · '+String(chatEmployee?.display_name||''): 'Вход под своим именем';
  status.textContent=ready?'Подключена':'Не подключена';status.classList.toggle('ready',ready);
 };
@@ -181,7 +258,13 @@ critical.append(Object.assign(el('span','v82-home-icon'),{innerHTML:icon('box')}
 if(alertBox){alertBox.hidden=true;new MutationObserver(prettyAlerts).observe(alertBox,{childList:true});prettyAlerts();}
 const vehicle=q('.v81-home-link',home);vehicle.prepend(Object.assign(el('i','v82-home-icon'),{innerHTML:icon('box')}));
 const quick=el('div','v82-home-quick');homeMenu.prepend(quick);
-quick.append(...menuButtons.slice(0,2));menuButtons[0].classList.add('v82-primary');q('strong',menuButtons[0]).textContent='Новая заявка';
+const shipmentShortcut=el('button');shipmentShortcut.type='button';
+shipmentShortcut.append(Object.assign(el('span','v82-home-icon'),{innerHTML:icon('history')}),el('strong',null,'История отгрузок'));
+shipmentShortcut.onclick=()=>{show('orders');q('#orders .v81-order-tabs [data-mode=history]').click()};
+quick.append(...menuButtons.slice(0,2),shipmentShortcut);menuButtons[0].classList.add('v82-primary');q('strong',menuButtons[0]).textContent='Новая заявка';
+for(const [i,key] of ['orders','incoming','catalog','schedule','voice'].entries())
+ menuButtons[i].dataset.homeShortcut=key;
+shipmentShortcut.dataset.homeShortcut='shipmentHistory';
 const controlled=el('div','v82-home-stack'),toolsGroup=el('div','v82-home-stack');
 controlled.append(critical,menuButtons[2],menuButtons[3]);toolsGroup.append(menuButtons[4],vehicle);
 homeMenu.append(el('h2','v82-section-label','Под контролем'),controlled,el('h2','v82-section-label','Инструменты'),toolsGroup);
