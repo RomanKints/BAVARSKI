@@ -241,8 +241,18 @@ body[data-active-screen=chat]:has(#chat[data-signed=true]) .wrap{height:calc(100
 .v89-chat-search-banner span{min-width:0}
 
 /* Center the labels on the whole control, not on the space after the icon. */
-#home .menu .v82-home-quick button:not(.hidden){position:relative;grid-template-columns:minmax(0,1fr);padding-inline:48px!important;text-align:center}
-#home .menu .v82-home-quick button strong{grid-column:1;justify-self:center;width:100%}
-#home .v82-home-quick .v82-home-icon{position:absolute;inset-inline-start:10px;top:50%;transform:translateY(-50%)}
+#home .menu .v82-home-quick button:not(.hidden){grid-template-columns:32px minmax(0,1fr) 32px;padding-inline:11px!important;text-align:center}
+#home .menu .v82-home-quick button strong{grid-column:2;grid-row:1;align-self:center;justify-self:center;width:100%}
+#home .menu .v82-home-quick .v82-home-icon{grid-column:1;align-self:center;justify-self:center}
+@media(max-width:350px){#home .menu .v82-home-quick button:not(.hidden){grid-template-columns:25px minmax(0,1fr) 25px;padding-inline:6px!important}}
 #shipmentHistory .shipment-card > .v81-ellipsis > summary{position:relative;justify-content:center;text-align:center;padding-inline:24px}
 #shipmentHistory .shipment-card > .v81-ellipsis > summary::after{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%)}
+
+/* Fuel history: a compact glyph with an accessible touch target. */
+#vehicle .vehicle-fuel-entry{position:relative;padding-inline-end:59px}
+.vehicle-fuel-pencil{position:absolute;inset-inline-end:8px;top:50%;transform:translateY(-50%);width:44px;height:44px;display:grid;place-items:center;background:transparent;color:var(--orange);border-radius:8px}
+.vehicle-fuel-pencil:active,.vehicle-fuel-pencil:focus-visible{background:var(--panel2)}
+.vehicle-fuel-pencil svg{width:18px;height:18px;pointer-events:none}
+#vehicleFuelEditDialog{max-height:calc(100dvh - 24px);overflow:auto}
+#vehicleFuelEditDialog label{display:block;margin-top:8px}
+#vehicleFuelEditDialog .field{margin-bottom:2px}
