@@ -1333,7 +1333,7 @@ setCloudStatus('Ожидаем загрузку данных из облака�
 // BAVARSKI employee chat v2. The chat identity is separate from warehouse membership.
 let chatEmployee=null,chatChannel=null,chatMessagesBusy=false,chatMessagesReloadPending=false,chatAdminEmployeesCache=[],chatReplyTarget=null,chatSearchActive=false,chatSearchTimer=null,chatTouchStart=null,chatVoiceRecorder=null,chatVoiceChunks=[],chatCurrentItems=[];
 const SOUND_PREF_KEY='bavarskiSoundPrefsV2';
-const SOUND_FILES={incoming:'chat-in.mp3',outgoing:'chat-out.mp3',click:'ui-click.mp3',success:'ui-success.mp3',confirm:'ui-confirm.mp3',error:'ui-error.mp3',camera:'camera.mp3',dispatch:'order-dispatch-v82.mp3'};
+const SOUND_FILES={incoming:'chat-in.mp3',outgoing:'chat-out.mp3',click:'ui-click.mp3',success:'ui-success.mp3',confirm:'ui-confirm.mp3',error:'ui-error.mp3',camera:'camera.mp3',dispatch:'order-dispatch-v92.mp3'};
 function soundGetPrefs(){try{const saved=localStorage.getItem(SOUND_PREF_KEY);if(saved)return {...{master:true,chat:true,ui:true,volume:0.65},...JSON.parse(saved)};return {master:true,chat:localStorage.getItem('bavarskiChatSoundV1')!=='off',ui:true,volume:0.65}}catch(e){return {master:true,chat:true,ui:true,volume:0.65}}}
 function soundSavePrefs(patch){const next={...soundGetPrefs(),...patch};next.volume=Math.max(0,Math.min(1,Number(next.volume)||0));try{localStorage.setItem(SOUND_PREF_KEY,JSON.stringify(next))}catch(e){}soundRenderSettings();return next}
 const SOUND_AUDIO_CACHE={},SOUND_BUFFERS={};let soundAudioContext=null,soundPreloadStarted=false,soundActiveSource=null,soundActiveAudio=null,soundLastEvents={};

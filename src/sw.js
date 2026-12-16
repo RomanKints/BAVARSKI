@@ -1,5 +1,5 @@
-const CACHE='bavarski-pwa-v91-catalog-fuel';
-const FILES=['./','./index.html','./app.js?v=91','./stock-image-v81.js?v=82','./ui-v81.js?v=82','./ui-v81.css?v=82','./extras-v81.js?v=82','./extras-v81.css?v=82','./polish-v82.js?v=90','./polish-v82.css?v=91','./manifest.webmanifest','./icon.svg', './sounds/chat-in.mp3','./sounds/chat-out.mp3','./sounds/ui-click.mp3','./sounds/ui-success.mp3','./sounds/ui-confirm.mp3','./sounds/ui-error.mp3','./sounds/camera.mp3','./sounds/order-dispatch-v82.mp3'];
+const CACHE='bavarski-pwa-v92-dispatch-sound';
+const FILES=['./','./index.html','./app.js?v=92','./stock-image-v81.js?v=82','./ui-v81.js?v=82','./ui-v81.css?v=82','./extras-v81.js?v=82','./extras-v81.css?v=82','./polish-v82.js?v=90','./polish-v82.css?v=91','./manifest.webmanifest','./icon.svg', './sounds/chat-in.mp3','./sounds/chat-out.mp3','./sounds/ui-click.mp3','./sounds/ui-success.mp3','./sounds/ui-confirm.mp3','./sounds/ui-error.mp3','./sounds/camera.mp3','./sounds/order-dispatch-v92.mp3'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(FILES);await self.skipWaiting()})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)));await self.clients.claim()})()));
 self.addEventListener('fetch',event=>{
