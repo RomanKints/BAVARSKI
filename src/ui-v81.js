@@ -104,7 +104,13 @@ function decorateOrders(){
  }
  for(const entry of qa('.shipment-card',history)){
   const actions=q('.history-actions',entry); const del=actions&&q('.danger',actions);
-  if(del){const m=el('details','v81-ellipsis');m.dataset.disclosure='shipment:'+entry.dataset.shipmentId+':actions';m.append(el('summary',null,'Действия с записью'),del);actions.after(m);}
+  if(del){const m=el('details','v81-ellipsis');m.dataset.disclosure='shipment:'+entry.dataset.shipmentId+':actions';m.append(el('summary',null,'Действия с записью'));
+   const id=entry.dataset.shipmentId;
+   if(canAddShipmentGalleryPhoto(id)){
+    const add=el('button','btn small secondary',shipmentGalleryBusy.has(id)?'Загрузка фото…':'📷 Добавить фото из галереи');add.type='button';add.disabled=shipmentGalleryBusy.has(id);add.onclick=()=>openShipmentGallery(id);m.append(add);
+   }
+   m.append(del);actions.after(m);
+  }
   const photo=actions&&q('[onclick^="viewShipmentPhotos("]',actions);
   if(photo){const flag=el('span','v81-photo-count',photo.textContent.trim());flag.title='Файлы могут быть доступны только на устройстве, где сделаны';q('summary',entry).insertBefore(flag,q('.history-toggle',entry));}
  }

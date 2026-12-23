@@ -945,7 +945,7 @@ function renderOrders(){
  }).join(''):`<div class="empty">Для магазина «${esc(activeShop)}» ожидающих заявок нет</div>`;
  let sh=document.getElementById('shipmentHistory');
  db.shipments.sort((a,b)=>(Date.parse(b.date)||0)-(Date.parse(a.date)||0)||String(b.id||'').localeCompare(String(a.id||'')));
- sh.innerHTML=db.shipments.length?db.shipments.map((e,i)=>{const historyId=String(e.id||`${e.shop||''}-${e.date||i}`),photoLabel=shipmentHistoryPhotoLabel(e);return `<details class="history-entry shipment-card" data-shipment-id="${esc(historyId)}" ontoggle="if(this.open)openedShipmentIds.add(this.dataset.shipmentId);else openedShipmentIds.delete(this.dataset.shipmentId)" ${openedShipmentIds.has(historyId)?'open':''}><summary class="shipment-summary"><b>${esc(e.shop)}</b><span class="tiny">${new Date(e.date).toLocaleString('ru-RU')}</span><span class="history-toggle" aria-hidden="true">⌄</span></summary><div class="history-lines">${esc((e.rows||[]).map(r=>`${r.name} — ${r.qty} шт.`).join('\n'))}</div>${e.dispatcherName?`<div class="tiny shipment-dispatcher">Отгрузил: ${esc(e.dispatcherName)}</div>`:''}<div class="history-actions">${photoLabel?`<button class="btn small secondary" onclick="viewShipmentPhotos('${esc(historyId)}')">📷 ${photoLabel}</button>`:''}<button class="btn small" onclick="shareShipment(${i})">Поделиться</button><button class="btn small danger" onclick="deleteHistoryEntry('shipments',${i})">Удалить</button></div></details>`}).join(''):'<div class="empty">Отгрузок пока нет</div>';
+ sh.innerHTML=db.shipments.length?db.shipments.map((e,i)=>{const historyId=String(e.id||`${e.shop||''}-${e.date||i}`),photoLabel=shipmentHistoryPhotoLabel(e);return `<details class="history-entry shipment-card" data-shipment-id="${esc(historyId)}" data-disclosure="shipment:${esc(historyId)}" ontoggle="if(this.open)openedShipmentIds.add(this.dataset.shipmentId);else openedShipmentIds.delete(this.dataset.shipmentId)" ${openedShipmentIds.has(historyId)?'open':''}><summary class="shipment-summary"><b>${esc(e.shop)}</b><span class="tiny">${new Date(e.date).toLocaleString('ru-RU')}</span><span class="history-toggle" aria-hidden="true">⌄</span></summary><div class="history-lines">${esc((e.rows||[]).map(r=>`${r.name} — ${r.qty} шт.`).join('\n'))}</div>${e.dispatcherName?`<div class="tiny shipment-dispatcher">Отгрузил: ${esc(e.dispatcherName)}</div>`:''}<div class="history-actions">${photoLabel?`<button class="btn small secondary" onclick="viewShipmentPhotos('${esc(historyId)}')">📷 ${photoLabel}</button>`:''}<button class="btn small" onclick="shareShipment(${i})">Поделиться</button><button class="btn small danger" onclick="deleteHistoryEntry('shipments',${i})">Удалить</button></div></details>`}).join(''):'<div class="empty">Отгрузок пока нет</div>';
 }
 let shipmentShareFlow=null;
 function closeShipmentShareFlow(){document.getElementById('shipmentShareFlow')?.remove();shipmentShareFlow=null}
@@ -1137,17 +1137,23 @@ async function resizeShipmentPhoto(file){
  }finally{URL.revokeObjectURL(url)}
 }
 function shipmentPhotosExpired(item){
+ const all=shipmentPhotoRefs(item,true);
+ if(all.length)return !shipmentPhotoRefs(item).length;
  const date=Date.parse(item?.date);
- return (Number.isFinite(date)&&date<=Date.now()-shipmentPhotoLifetime&&shipmentPhotoRefs(item,true).length>0)||
-  (shipmentPhotoRefs(item,true).length>0&&!shipmentPhotoRefs(item).length);
+ return Number(item?.photoCount)>0&&Number.isFinite(date)&&date<=Date.now()-shipmentPhotoLifetime;
 }
 function expectedStoredShipmentPhotos(item){return Math.max(0,Number(item?.photoCount)||0,shipmentPhotoRefs(item,true).length)}
-function expectedShipmentPhotos(item){return shipmentPhotosExpired(item)?0:expectedStoredShipmentPhotos(item)}
+function expectedShipmentPhotos(item){
+ const all=shipmentPhotoRefs(item,true),active=shipmentPhotoRefs(item);
+ if(shipmentPhotosExpired(item))return 0;
+ const legacyMissing=Math.max(0,expectedStoredShipmentPhotos(item)-all.length);
+ const date=Date.parse(item?.date);
+ return active.length+(Number.isFinite(date)&&date<=Date.now()-shipmentPhotoLifetime?0:legacyMissing);
+}
 function shipmentHistoryPhotoLabel(item){
- const expected=expectedStoredShipmentPhotos(item);
- if(!expected)return '';
+ if(!expectedStoredShipmentPhotos(item))return '';
  if(shipmentPhotosExpired(item))return 'Фото (срок истёк)';
- const attached=shipmentPhotoRefs(item).length;
+ const expected=expectedShipmentPhotos(item),attached=shipmentPhotoRefs(item).length;
  return attached<expected?'Фото ('+attached+' из '+expected+' в облаке)':'Фото ('+attached+')';
 }
 function photoRefId(ref){return ref.path.split('/')[1].slice(0,-4)}
@@ -1205,6 +1211,70 @@ async function uploadShipmentPhoto(path,blob){
   return;
  }
  throw error;
+}
+// History uploads append attachments to the same shipment record, not a new order.
+const shipmentGalleryBusy=new Set();
+function canAddShipmentGalleryPhoto(id){return photoPathFormat.test(String(id)+'/'+String(id)+'.jpg')&&(db.shipments||[]).some(s=>String(s.id)===String(id))}
+function openShipmentGallery(id){
+ id=String(id);
+ if(!canAddShipmentGalleryPhoto(id)||shipmentGalleryBusy.has(id)||photoRecoveryBusy.has(id))return;
+ if(!cloudReady||!cloudClient){alert('Сначала дождись подключения к складу.');return}
+ const shipment=db.shipments.find(s=>String(s.id)===id),date=shipment.date;
+ const input=document.createElement('input');input.type='file';input.accept='image/*';input.multiple=true;input.style.display='none';document.body.appendChild(input);
+ input.oncancel=()=>input.remove();
+ input.onchange=async()=>{
+  const files=[...(input.files||[])];input.remove();if(!files.length)return;
+  if(shipmentGalleryBusy.has(id))return;
+  shipmentGalleryBusy.add(id);renderOrders();showSaveToast('Загружаю фото…');
+  try{await storeShipmentGalleryPhotos(id,date,files)}catch(error){alert('Не удалось добавить фото: '+(error?.message||error))}
+  finally{shipmentGalleryBusy.delete(id);renderOrders()}
+ };
+ input.click();
+}
+async function appendShipmentGalleryRefs(id,date,refs){
+ const find=()=>db.shipments.find(s=>String(s.id)===id&&s.date===date);
+ const key=cloudOpKey('shipments',{id,date}),paths=refs.map(x=>x.path);
+ // The existing revision protocol detects simultaneous changes. Re-read and merge
+ // once after a conflict; never recreate a shipment deleted by another device.
+ for(let attempt=0;attempt<2;attempt++){
+  if(!await waitForPhotoMetadata('shipments',key,[]))return false;
+  const current=find();if(!current)return false;
+  const existing=shipmentPhotoRefs(current,true),missing=refs.filter(r=>!existing.some(x=>x.path===r.path));
+  if(!missing.length)return true;
+  current.photoCount=expectedStoredShipmentPhotos(current)+missing.length;
+  current.shipmentPhotoRefs=[...existing,...missing];save();
+  if(await waitForPhotoMetadata('shipments',key,paths))return true;
+  if(cloudOpQueue.some(op=>op.collection==='shipments'&&String(op.entityId)===key))return false;
+  if(!find())return false;
+  await cloudReplayOperations();
+ }
+ return false;
+}
+async function storeShipmentGalleryPhotos(id,date,files){
+ if(!cloudReady||!cloudClient)throw new Error('Склад не подключён');
+ const find=()=>db.shipments.find(s=>String(s.id)===id&&s.date===date);
+ await cloudReplayOperations();
+ if(!find())throw new Error('Запись уже удалена');
+ if(!await waitForPhotoMetadata('shipments',cloudOpKey('shipments',{id,date}),[]))throw new Error('Дождись завершения предыдущей синхронизации');
+ const added=[];let failed=0;
+ for(const file of files){
+  if(!find()){failed++;continue}
+  try{
+   if(!file.type.startsWith('image/')&&!/\.(?:jpe?g|png|heic|heif|webp|gif|bmp)$/i.test(file.name))throw new Error('Это не фотография');
+   const blob=await resizeShipmentPhoto(file),path=id+'/'+crypto.randomUUID()+'.jpg';
+   if(!photoPathFormat.test(path))throw new Error('Неверный идентификатор отгрузки');
+   await uploadShipmentPhoto(path,blob);
+   added.push({path,createdAt:Date.now()});
+  }catch(error){failed++;console.warn('History gallery photo not uploaded:',error?.message||error)}
+ }
+ let confirmed=false;
+ if(added.length)confirmed=await appendShipmentGalleryRefs(id,date,added);
+ renderOrders();
+ const messages=[];
+ if(confirmed){playSound('camera','ui');messages.push('Добавлено в облако на 30 дней: '+added.length+'.')}
+ else if(added.length)messages.push(find()?'Загрузка завершена, но привязка к заявке ещё не подтверждена. Проверь историю после синхронизации.':'Запись удалена на другом устройстве. Фото не привязаны к заявке.');
+ if(failed)messages.push('Не удалось загрузить: '+failed+'. Оригиналы остались в галерее.');
+ if(messages.length)alert(messages.join('\n'));
 }
 async function syncPendingAssemblyPhotos(orderId,records){
  if(!records.length)return {saved:0};
